@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1794762594672,
+  "lastUpdate": 1796333619748,
   "repoUrl": "https://github.com/fs-fio/fio",
   "entries": {
     "Benchmark": [
@@ -799,6 +799,40 @@ window.BENCHMARK_DATA = {
           {
             "name": "Pingpong - WorkStealing-2-200",
             "value": 79.4144048,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "hey@itsdaniel.dk",
+            "name": "Daniel Larsen",
+            "username": "itsdanieldk"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "77a3188d4a261eefd99710d7d8391bd8530e1edc",
+          "message": "update (#92)",
+          "timestamp": "2026-12-03T22:31:38+01:00",
+          "tree_id": "5ffbd4061c00c05cd50178b2a556b09c7cdf5560",
+          "url": "https://github.com/fs-fio/fio/commit/77a3188d4a261eefd99710d7d8391bd8530e1edc"
+        },
+        "date": 1796333619373,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Pingpong - Direct",
+            "value": 100.3129842,
+            "unit": "ms"
+          },
+          {
+            "name": "Pingpong - WorkStealing-2-200",
+            "value": 73.13958670000001,
             "unit": "ms"
           }
         ]
