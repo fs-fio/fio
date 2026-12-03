@@ -18,6 +18,8 @@ module internal ContStackLimits =
     [<Literal>]
     let MaxDepth = 4096
 
+/// Base class for a FIO runtime, which runs effects on fibers. Disposing it shuts it down as Shutdown does, giving its
+/// fibers ten seconds to unwind.
 [<AbstractClass>]
 type FIORuntime internal () =
 
@@ -106,7 +108,7 @@ type FIORuntime internal () =
     member internal _.TrackedCount = trackedCount ()
 
     /// Interrupts every fiber still running, waits up to the given time for them to unwind, then stops the workers and
-    /// abandons what is left; a later call waits for the first. Do not call it from one of this runtime's fibers.
+    /// abandons what is left; a later call waits for the first, up to its own timeout. Do not call it from a runtime fiber.
     member this.Shutdown(timeout: TimeSpan) : unit =
         validateTimeout (nameof timeout) timeout
 

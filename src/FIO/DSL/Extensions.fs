@@ -207,7 +207,8 @@ module Extensions =
         member inline this.Zip<'A1>(effect: FIO<'A1, 'E>) : FIO<'A * 'A1, 'E> =
             this.FlatMap <| fun value -> effect.Map <| fun value' -> value, value'
 
-        /// Returns an effect that pairs this effect's error with the given effect's error.
+        /// Returns an effect that falls back to the given effect if this effect fails, succeeding with whichever succeeds;
+        /// only when both fail does it fail, with both errors as a pair.
         member inline this.ZipError<'E1>(effect: FIO<'A, 'E1>) : FIO<'A, 'E * 'E1> =
             this.CatchAll <| fun error -> effect.MapError <| fun error' -> error, error'
 
@@ -219,8 +220,8 @@ module Extensions =
         member inline this.ZipLeft<'A1>(effect: FIO<'A1, 'E>) : FIO<'A, 'E> =
             this.FlatMap <| fun value -> effect.Map <| fun _ -> value
 
-        /// Returns an effect that runs this effect and the given effect concurrently, pairing their success values; the first
-        /// failure interrupts the other side and is the error surfaced.
+        /// Returns an effect that runs this effect and the given effect concurrently, pairing their success values; a failure
+        /// interrupts the other side and is the error surfaced (if both fail at almost the same moment, either can be).
         member this.ZipPar<'A1>(effect: FIO<'A1, 'E>) : FIO<'A * 'A1, 'E> =
             FIO.suspend
             <| fun () ->
