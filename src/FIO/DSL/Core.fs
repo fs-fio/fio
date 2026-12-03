@@ -554,7 +554,8 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
             return Fiber<'A, 'E>.ClassifyResult result
         }
 
-    /// Returns an effect that waits for this fiber to complete and yields its success value.
+    /// Returns an effect that waits for this fiber's result and yields its success value.
+    /// An interrupted fiber's result arrives at once, without waiting for its finalizers.
     member _.Join() : FIO<'A, 'E> = JoinFiberNode<'A, 'E>(fiberContext)
 
     /// Returns an effect that interrupts this fiber with the given cause and message.
@@ -566,6 +567,7 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
         this.Interrupt ExplicitInterrupt "Fiber interrupted"
 
     /// Returns an effect that waits for this fiber and yields its full result (success, failure, or interruption).
+    /// An interrupted fiber's result arrives at once, without waiting for its finalizers.
     member this.Await<'E2>() : FIO<FiberResult<'A, 'E>, 'E2> =
         let task = fiberContext.Task
         if task.IsCompletedSuccessfully then
@@ -576,16 +578,19 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
         else
             AwaitTaskNode<FiberResult<'A, 'E>, 'E2>(boxTask (this.Task()), Rethrow<_>.Instance)
 
-    /// Returns an effect that interrupts this fiber, then waits for and yields its result.
+    /// Returns an effect that interrupts this fiber, then waits for its result.
+    /// It does not wait for the fiber's finalizers, which may still be running.
     member this.InterruptAwait<'E2> (cause: InterruptionCause) (message: string) : FIO<FiberResult<'A, 'E>, 'E2> =
         ActionNode<unit, 'E2>((fun () -> fiberContext.Interrupt(cause, message)), Rethrow<_>.Instance).FlatMap
         <| fun () -> this.Await()
 
     /// Returns an effect that interrupts this fiber with an explicit-interrupt cause, then yields its result.
+    /// It does not wait for the fiber's finalizers, which may still be running.
     member this.InterruptAwaitNow<'E2>() : FIO<FiberResult<'A, 'E>, 'E2> =
         this.InterruptAwait ExplicitInterrupt "Fiber interrupted"
 
-    /// Returns an effect that yields this fiber's result if it has completed, or None if it is still running.
+    /// Returns an effect that yields this fiber's result once it is known, or None before that.
+    /// An interrupted fiber's result is known at once, while its finalizers may still be running.
     member _.Poll<'E2>() : FIO<FiberResult<'A, 'E> option, 'E2> =
         ActionNode<FiberResult<'A, 'E> option, 'E2>(
             (fun () ->
@@ -597,6 +602,7 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
         )
 
     /// Returns an effect that waits for this fiber and continues with the matching handler for success, failure, or interruption.
+    /// An interrupted fiber's result arrives at once, without waiting for its finalizers.
     member this.JoinWith<'A1, 'E1>
         (onSucceeded: 'A -> FIO<'A1, 'E1>)
         (onFailed: 'E -> FIO<'A1, 'E1>)
@@ -609,13 +615,16 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
             | Failed error -> onFailed error
             | Interrupted ex -> onInterrupted ex
 
-    /// Returns true if this fiber ran to completion (success or failure), as opposed to being interrupted.
+    /// Returns true if this fiber ran its effect to the end rather than being interrupted itself. Its result can still
+    /// be Interrupted, for example when it joined an interrupted fiber.
     member _.IsCompleted() : bool = fiberContext.IsCompleted()
 
-    /// Returns true if this fiber was interrupted.
+    /// Returns true if this fiber itself was interrupted. A fiber that ends Interrupted because it joined an interrupted
+    /// fiber returns false.
     member _.IsInterrupted() : bool = fiberContext.IsInterrupted()
 
-    /// Returns true if this fiber is no longer running — either completed or interrupted.
+    /// Returns true once this fiber's result is known: it completed, or it was interrupted, in which case its finalizers
+    /// may still be running.
     member _.IsTerminal() : bool = fiberContext.IsTerminal()
 
     /// Blocks the calling thread until this fiber completes and returns its result. Prefer Await inside effects.

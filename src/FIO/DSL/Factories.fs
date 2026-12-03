@@ -487,7 +487,7 @@ module FIO =
         tail |> Seq.fold (fun acc effect -> acc.CatchAll <| fun _ -> effect) head
 
     /// Runs the given effects concurrently, succeeding with the first to succeed and interrupting the rest; when none
-    /// succeeds it fails with the last error, or is interrupted with a crashed racer's cause if there was one.
+    /// succeeds it fails with the last typed error; if none failed, it is interrupted, with a crashed racer's cause if any.
     let raceAll<'A, 'E> (effects: seq<FIO<'A, 'E>>) : FIO<'A, 'E> =
         suspend
         <| fun () ->

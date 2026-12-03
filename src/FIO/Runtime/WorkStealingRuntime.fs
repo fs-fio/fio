@@ -121,8 +121,6 @@ type internal LockedWorkDeque(initialCapacity: int) =
         finally
             Monitor.Exit gate
 
-/// Base class for a FIO runtime that runs effects into fibers. Disposing it shuts it down as Shutdown does, giving its
-/// fibers ten seconds to unwind.
 type internal Scheduler(workerCount: int) =
 
     let globalQueue = MailboxQueue<WorkItem>()
