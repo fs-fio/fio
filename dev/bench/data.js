@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796333619748,
+  "lastUpdate": 1796816001805,
   "repoUrl": "https://github.com/fs-fio/fio",
   "entries": {
     "Benchmark": [
@@ -833,6 +833,40 @@ window.BENCHMARK_DATA = {
           {
             "name": "Pingpong - WorkStealing-2-200",
             "value": 73.13958670000001,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "hey@itsdaniel.dk",
+            "name": "Daniel Larsen",
+            "username": "itsdanieldk"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a5b8030d12b601b9315c67f5e440a34812e15092",
+          "message": "Clarify API docs on interruption, message boundaries and server fallbacks (#94)",
+          "timestamp": "2026-12-09T12:31:35+01:00",
+          "tree_id": "f998f07fa83c79c6bba335b69a4883cef753447e",
+          "url": "https://github.com/fs-fio/fio/commit/a5b8030d12b601b9315c67f5e440a34812e15092"
+        },
+        "date": 1796816001091,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Pingpong - Direct",
+            "value": 75.267872625,
+            "unit": "ms"
+          },
+          {
+            "name": "Pingpong - WorkStealing-2-200",
+            "value": 54.590889125,
             "unit": "ms"
           }
         ]
