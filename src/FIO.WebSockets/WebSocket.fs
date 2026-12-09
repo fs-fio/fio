@@ -530,7 +530,7 @@ type WebSocket
         }
 
     /// <summary>Closes this connection with the given status and description, bounded by the send timeout; while another fiber
-    /// is receiving, only the outgoing side closes and that receive ends with <c>ConnectionClosed</c>.</summary>
+    /// is receiving, only the outgoing side closes, and that receive ends with <c>ConnectionClosed</c> once the peer answers.</summary>
     member _.Close
         (closeStatus: WebSocketCloseStatus, statusDescription: string, cancellationToken: CancellationToken)
         : FIO<unit, WsError> =

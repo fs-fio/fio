@@ -409,7 +409,8 @@ type Socket internal (netSocket: Sockets.Socket, config: SocketConfig) =
             do! this.SendBytes bytes
         }
 
-    /// Receives a value from this socket, decoded with the given codec.
+    /// Receives the bytes that have arrived, up to maxBytes, decoded with the given codec.
+    /// It keeps no message boundaries: a value can arrive split across receives, or joined to the next one.
     member _.Receive<'A>(codec: SocketCodec<'A>, maxBytes: int) : FIO<'A, SocketError> =
         if maxBytes <= 0 then
             FIO.fail (InvalidState("positive buffer size", $"{maxBytes}"))
@@ -419,7 +420,7 @@ type Socket internal (netSocket: Sockets.Socket, config: SocketConfig) =
     /// Sends a UTF-8 string over this socket.
     member this.SendString(str: string) : FIO<unit, SocketError> = this.Send(Codec.string, str)
 
-    /// Receives a UTF-8 string from this socket.
+    /// Receives the bytes that have arrived, up to maxBytes, as a UTF-8 string; it keeps no message boundaries.
     member this.ReceiveString(maxBytes: int) : FIO<string, SocketError> = this.Receive(Codec.string, maxBytes)
 
     /// Sends a newline-terminated string over this socket.
@@ -431,7 +432,8 @@ type Socket internal (netSocket: Sockets.Socket, config: SocketConfig) =
     /// Sends a value as JSON over this socket.
     member this.SendJson<'A>(value: 'A) : FIO<unit, SocketError> = this.Send(Codec.json, value)
 
-    /// Receives a JSON value from this socket.
+    /// Receives the bytes that have arrived, up to maxBytes, as one JSON value.
+    /// It keeps no message boundaries, so a value split across receives, or joined to the next one, fails to decode.
     member this.ReceiveJson<'A>(maxBytes: int) : FIO<'A, SocketError> = this.Receive<'A>(Codec.json, maxBytes)
 
     /// Sends a value as a newline-terminated JSON message over this socket.
@@ -501,7 +503,8 @@ type Socket internal (netSocket: Sockets.Socket, config: SocketConfig) =
             do! (attempt releaseResources).CatchAll(logAndSuppress "socket close")
         }
 
-    /// Indicates whether this socket is currently connected.
+    /// Indicates whether this socket counts as connected: false once it is closed or disposed, or a send or receive hits a
+    /// reset or broken connection, but still true after the peer closes cleanly, even once a receive has reported it.
     member _.IsConnected() : bool =
         try
             netSocket.Connected

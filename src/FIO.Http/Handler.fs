@@ -130,7 +130,7 @@ module HttpHandler =
                 return response
             }
 
-    /// Creates a handler that derives a value from the request.
+    /// Creates a request reader: a function from a request to an effect that succeeds with a value derived from it.
     let asks (func: HttpRequest -> 'A) : HttpRequest -> FIO<'A, 'E> =
         fun request -> FIO.succeed <| func request
 

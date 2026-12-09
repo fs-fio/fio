@@ -64,11 +64,11 @@ module WebSocketConfig =
     let withMaxConnections (limit: int) (config: WebSocketConfig) : WebSocketConfig =
         { config with MaxConnections = limit }
 
-/// A single WebSocket frame.
+/// A whole WebSocket message, text or binary, however many frames it arrived in, or a close frame.
 type WebSocketFrame =
-    /// A UTF-8 text frame.
+    /// A UTF-8 text message.
     | Text of string
-    /// A binary frame.
+    /// A binary message.
     | Binary of byte[]
     /// A close frame carrying a status and reason.
     | Close of WebSocketCloseStatus * string

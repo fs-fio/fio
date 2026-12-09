@@ -536,7 +536,7 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
     /// This fiber's unique identifier.
     member _.Id: Guid = fiberContext.Id
 
-    /// A cancellation token tied to this fiber's lifetime; cancelled when the fiber is interrupted.
+    /// A cancellation token that is cancelled when this fiber is interrupted, and never when it succeeds or fails.
     member _.CancellationToken: CancellationToken = fiberContext.CancellationToken
 
     static member inline private ClassifyResult(result: Result<obj, obj>) : FiberResult<'A, 'E> =
@@ -548,6 +548,7 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
             | _ -> Failed(error :?> 'E)
 
     /// Returns a task that completes with this fiber's result, for interop with task-based code.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member _.Task() : Task<FiberResult<'A, 'E>> =
         task {
             let! result = fiberContext.Task
@@ -555,7 +556,7 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
         }
 
     /// Returns an effect that waits for this fiber's result and yields its success value.
-    /// An interrupted fiber's result arrives at once, without waiting for its finalizers.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member _.Join() : FIO<'A, 'E> = JoinFiberNode<'A, 'E>(fiberContext)
 
     /// Returns an effect that interrupts this fiber with the given cause and message.
@@ -567,7 +568,7 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
         this.Interrupt ExplicitInterrupt "Fiber interrupted"
 
     /// Returns an effect that waits for this fiber and yields its full result (success, failure, or interruption).
-    /// An interrupted fiber's result arrives at once, without waiting for its finalizers.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member this.Await<'E2>() : FIO<FiberResult<'A, 'E>, 'E2> =
         let task = fiberContext.Task
         if task.IsCompletedSuccessfully then
@@ -579,18 +580,18 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
             AwaitTaskNode<FiberResult<'A, 'E>, 'E2>(boxTask (this.Task()), Rethrow<_>.Instance)
 
     /// Returns an effect that interrupts this fiber, then waits for its result.
-    /// It does not wait for the fiber's finalizers, which may still be running.
+    /// It does not wait for the fiber's finalizers or an uninterruptible region to finish.
     member this.InterruptAwait<'E2> (cause: InterruptionCause) (message: string) : FIO<FiberResult<'A, 'E>, 'E2> =
         ActionNode<unit, 'E2>((fun () -> fiberContext.Interrupt(cause, message)), Rethrow<_>.Instance).FlatMap
         <| fun () -> this.Await()
 
     /// Returns an effect that interrupts this fiber with an explicit-interrupt cause, then yields its result.
-    /// It does not wait for the fiber's finalizers, which may still be running.
+    /// It does not wait for the fiber's finalizers or an uninterruptible region to finish.
     member this.InterruptAwaitNow<'E2>() : FIO<FiberResult<'A, 'E>, 'E2> =
         this.InterruptAwait ExplicitInterrupt "Fiber interrupted"
 
     /// Returns an effect that yields this fiber's result once it is known, or None before that.
-    /// An interrupted fiber's result is known at once, while its finalizers may still be running.
+    /// An interrupted fiber's result is known at once, while its finalizers or an uninterruptible region may still run.
     member _.Poll<'E2>() : FIO<FiberResult<'A, 'E> option, 'E2> =
         ActionNode<FiberResult<'A, 'E> option, 'E2>(
             (fun () ->
@@ -602,7 +603,7 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
         )
 
     /// Returns an effect that waits for this fiber and continues with the matching handler for success, failure, or interruption.
-    /// An interrupted fiber's result arrives at once, without waiting for its finalizers.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member this.JoinWith<'A1, 'E1>
         (onSucceeded: 'A -> FIO<'A1, 'E1>)
         (onFailed: 'E -> FIO<'A1, 'E1>)
@@ -624,28 +625,32 @@ and [<Sealed>] Fiber<'A, 'E> internal () =
     member _.IsInterrupted() : bool = fiberContext.IsInterrupted()
 
     /// Returns true once this fiber's result is known: it completed, or it was interrupted, in which case its finalizers
-    /// may still be running.
+    /// or an uninterruptible region may still be running.
     member _.IsTerminal() : bool = fiberContext.IsTerminal()
 
-    /// Blocks the calling thread until this fiber completes and returns its result. Prefer Await inside effects.
+    /// Blocks the calling thread until this fiber's result is known and returns it. Prefer Await inside effects.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member this.UnsafeResult() : FiberResult<'A, 'E> =
         this.Task() |> Async.AwaitTask |> Async.RunSynchronously
 
-    /// Blocks the calling thread until this fiber completes and returns its success value, raising if it failed or was interrupted.
+    /// Blocks the calling thread until this fiber's result is known and returns its success value, raising if it failed or was interrupted.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member this.UnsafeSuccess() : 'A =
         match this.UnsafeResult() with
         | Succeeded value -> value
         | Failed error -> raise (InvalidOperationException $"Fiber failed with error: {error}")
         | Interrupted ex -> raise (InvalidOperationException $"Fiber was interrupted: {ex.Message}")
 
-    /// Blocks the calling thread until this fiber completes and returns its error, raising if it succeeded or was interrupted.
+    /// Blocks the calling thread until this fiber's result is known and returns its error, raising if it succeeded or was interrupted.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member this.UnsafeError() : 'E =
         match this.UnsafeResult() with
         | Succeeded value -> raise (InvalidOperationException $"Fiber succeeded with value: {value}")
         | Failed error -> error
         | Interrupted ex -> raise (InvalidOperationException $"Fiber was interrupted: {ex.Message}")
 
-    /// Blocks the calling thread until this fiber completes and prints its result.
+    /// Blocks the calling thread until this fiber's result is known and prints it.
+    /// An interrupted fiber's result arrives without waiting for its finalizers or an uninterruptible region to finish.
     member this.UnsafePrintResult() : unit = printfn "%A" (this.UnsafeResult())
 
     member internal _.Context = fiberContext
@@ -752,7 +757,7 @@ and [<AbstractClass; NoEquality; NoComparison>] FIOBase =
 
     member inline internal this.Ops: NodeOps = cast<NodeOps> this.B
 
-/// A lazy, type-safe description of an effect that, when run, either succeeds with a value or fails with a typed error.
+/// A lazy, type-safe description of an effect that, when run, succeeds with a value, fails with a typed error, or is interrupted.
 and [<AbstractClass; NoEquality; NoComparison>] FIO<'A, 'E> =
     inherit FIOBase
 
@@ -798,7 +803,7 @@ and [<AbstractClass; NoEquality; NoComparison>] FIO<'A, 'E> =
             (fun error -> FailureNode<'A1, 'E1>(errorMapper error))
         )
 
-    /// Returns an effect that always succeeds, capturing this effect's outcome as a Result.
+    /// Returns an effect that cannot fail, capturing this effect's success or error as a Result; an interruption still propagates.
     member this.Result<'E1>() : FIO<Result<'A, 'E>, 'E1> =
         FoldNode<'A, 'E, Result<'A, 'E>, 'E1>(
             this,
@@ -806,7 +811,7 @@ and [<AbstractClass; NoEquality; NoComparison>] FIO<'A, 'E> =
             (fun error -> SuccessNode<Result<'A, 'E>, 'E1>(Error error))
         )
 
-    /// Returns an effect that always succeeds, yielding Some on success and None on failure.
+    /// Returns an effect that cannot fail, yielding Some on success and None on failure; an interruption still propagates.
     member this.Option<'E1>() : FIO<'A option, 'E1> =
         FoldNode<'A, 'E, 'A option, 'E1>(
             this,
@@ -814,7 +819,7 @@ and [<AbstractClass; NoEquality; NoComparison>] FIO<'A, 'E> =
             (fun _ -> SuccessNode<'A option, 'E1>(None))
         )
 
-    /// Returns an effect that always succeeds, capturing this effect's outcome as a Choice.
+    /// Returns an effect that cannot fail, capturing this effect's success or error as a Choice; an interruption still propagates.
     member this.Choice<'E1>() : FIO<Choice<'A, 'E>, 'E1> =
         FoldNode<'A, 'E, Choice<'A, 'E>, 'E1>(
             this,

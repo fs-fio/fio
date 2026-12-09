@@ -25,7 +25,7 @@ takes its cues from [ZIO](https://zio.dev).
 dotnet add package FSharp.FIO --prerelease
 ```
 
-FSharp.FIO needs FSharp.Core 11.0.101 or newer.
+FSharp.FIO needs FSharp.Core 11.0.102 or newer.
 
 ## Quick start
 

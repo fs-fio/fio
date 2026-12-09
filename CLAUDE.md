@@ -128,5 +128,5 @@ Each extension's README describes its user-facing API. Extension modules are `[<
 - Comments: see `docs/COMMENT_STYLE.md`. One-line `///` on public API, none on internals; doc XML must be well-formed (`WarnOn 3390`), and a comment with markup opens with `<summary>`.
 - Fantomas (pinned in `dotnet-tools.json`) owns layout, with one `.editorconfig` override (`fsharp_blank_lines_around_nested_multiline_expressions = false`) that keeps the AAA blank lines. Run it before calling work done; a Fantomas bump is its own PR. Write `new T({ r with … })`: Fantomas 8.0.10–8.1.0 cannot print `new T { r with … }`.
 - `TreatWarningsAsErrors=true` everywhere; use it, not `WarningsAsErrors` (which takes a list of warning numbers).
-- Package versions live in `Directory.Packages.props`. FSharp.Core 11.0.101 is the consumers' floor: raise it only when the code needs a newer API.
+- Package versions live in `Directory.Packages.props`. FSharp.Core 11.0.102 is the consumers' floor: raise it only when the code needs a newer API.
 - `[<TailCall>]` goes on ordinary recursion that must be a loop (`Ref.cas`, the HTTP route matchers, both `InterpretAsync` members), never on FIO effect loops; keep `return! loop ()` last.

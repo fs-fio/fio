@@ -52,7 +52,7 @@ module Extensions =
                 | Ok value -> FIO.fail value
                 | Error error -> FIO.succeed error
 
-        /// Returns an effect that discards this effect's outcome, succeeding with unit regardless.
+        /// Returns an effect that discards this effect's success or error, succeeding with unit; an interruption still propagates.
         member inline this.Ignore<'E1>() : FIO<unit, 'E1> = this.Fold (fun _ -> ()) (fun _ -> ())
 
         /// Returns an effect that yields true if this effect succeeds and false if it fails.
@@ -200,7 +200,8 @@ module Extensions =
         /// Returns an effect that applies a function produced by the given effect to this effect's success value.
         member inline this.Apply<'A1>(effect: FIO<'A -> 'A1, 'E>) : FIO<'A1, 'E> = effect.FlatMap this.Map
 
-        /// Returns an effect that applies a function produced by the given effect to this effect's error.
+        /// Returns an effect that runs the given effect and, if it fails with a function, runs this effect with its error
+        /// mapped by that function. If the given effect succeeds, its value is the result and this effect does not run.
         member inline this.ApplyError<'E1>(effect: FIO<'A, 'E -> 'E1>) : FIO<'A, 'E1> = effect.CatchAll this.MapError
 
         /// Returns an effect that runs this effect then the given effect, pairing their success values.
@@ -294,7 +295,7 @@ module Extensions =
         /// Returns an effect that runs this effect and the given effect concurrently, keeping only the first value.
         member inline this.ZipParLeft<'A1>(effect: FIO<'A1, 'E>) : FIO<'A, 'E> = this.ZipPar(effect).Map fst
 
-        /// Returns an effect that always succeeds, mapping this effect's success or error to a single value.
+        /// Returns an effect that cannot fail, mapping this effect's success or error to a single value; an interruption still propagates.
         member this.Fold<'A1, 'E1> (onError: 'E -> 'A1) (onSuccess: 'A -> 'A1) : FIO<'A1, 'E1> =
             FoldNode<'A, 'E, 'A1, 'E1>(
                 this,

@@ -291,7 +291,8 @@ module ServerSocket =
     let serve (config: ServerSocketConfig) (handler: Socket -> FIO<unit, SocketError>) : FIO<unit, SocketError> =
         withServerSocket config (fun serverSocket -> acceptLoop handler serverSocket)
 
-    /// Serves a request/response protocol, one request and one reply per connection, reading the request with at most the given buffer size.
+    /// Serves a request/response protocol, one request and one reply per connection, taking as the request the bytes
+    /// that arrive first, up to the given buffer size; a request that arrives in more than one piece is cut short.
     let serveWithBufferSize<'A, 'A1>
         (requestCodec: SocketCodec<'A>)
         (responseCodec: SocketCodec<'A1>)
@@ -307,7 +308,8 @@ module ServerSocket =
             }
         serve config connectionHandler
 
-    /// Serves a request/response protocol, one request and one reply per connection, reading the request with at most 8192 bytes.
+    /// Serves a request/response protocol, one request and one reply per connection, taking as the request the bytes
+    /// that arrive first, up to 8192 bytes; a request that arrives in more than one piece is cut short.
     let serveWith<'A, 'A1>
         (requestCodec: SocketCodec<'A>)
         (responseCodec: SocketCodec<'A1>)

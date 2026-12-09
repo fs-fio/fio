@@ -30,15 +30,17 @@ module Middleware =
                     return! handler request
                 }
 
-    /// Creates a middleware that runs an effect after each handler, given the request and response.
+    /// Creates a middleware that runs an effect after each handler that succeeds, given the request and response.
     let after (effect: HttpRequest -> HttpResponse -> FIO<unit, 'E>) : Middleware<'E> =
         create (HttpHandler.tapWithRequest effect)
 
-    /// Creates a middleware that adds a header to every response.
+    /// Creates a middleware that adds a header to every response the routes give.
+    /// A handler that fails or is interrupted is answered by the server itself (500 or 503), without it.
     let addHeader (name: string) (value: string) : Middleware<'E> =
         create (HttpHandler.map (HttpResponse.withHeader name value))
 
-    /// Creates a middleware that adds several headers to every response.
+    /// Creates a middleware that adds several headers to every response the routes give.
+    /// A handler that fails or is interrupted is answered by the server itself (500 or 503), without them.
     let addHeaders (headers: (string * string) list) : Middleware<'E> =
         create (
             HttpHandler.map (fun response ->
@@ -50,6 +52,7 @@ module Middleware =
     let logging (logger: HttpRequest -> FIO<unit, 'E>) : Middleware<'E> = before logger
 
     /// Creates a middleware that assigns a request id and echoes it in an X-Request-ID header.
+    /// A handler that fails or is interrupted is answered by the server itself (500 or 503), without it.
     let requestId (generator: unit -> string) : Middleware<'E> =
         create
         <| fun handler ->
@@ -70,7 +73,8 @@ module Middleware =
                 let timeoutEffect = (FIO.succeed Response.requestTimeout).Delay duration
                 handlerEffect.RaceFirst timeoutEffect
 
-    /// Creates a middleware that applies CORS headers and handles preflight requests.
+    /// Creates a middleware that applies CORS headers and answers every OPTIONS request itself, as a preflight.
+    /// A request whose Origin is not allowed is answered 403, whatever its method.
     let cors
         (allowedOrigins: string list)
         (allowedMethods: string list)
