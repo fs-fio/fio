@@ -94,6 +94,7 @@ module SocketClient =
     let sendWith<'A> (codec: SocketCodec<'A>) (value: 'A) (config: SocketConfig) : FIO<unit, SocketError> =
         withConnection config (fun socket -> socket.Send(codec, value))
 
-    /// Connects, receives a single value decoded with the given codec, then closes the connection.
+    /// Connects, receives the bytes that arrive first, up to maxBytes, decoded with the given codec, then closes the
+    /// connection; a value that reaches this socket in more than one piece is cut short.
     let receiveWith<'A> (codec: SocketCodec<'A>) (maxBytes: int) (config: SocketConfig) : FIO<'A, SocketError> =
         withConnection config (fun socket -> socket.Receive(codec, maxBytes))

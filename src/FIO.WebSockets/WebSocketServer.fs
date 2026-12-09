@@ -119,8 +119,8 @@ module WebSocketServer =
                 }))
             WsError.connectionFailed
 
-    /// Accepts the next WebSocket connection, optionally negotiating the given subprotocol; interrupting it stops the
-    /// listener and with it the connections accepted earlier, and closes a connection upgraded just then, barring a race.
+    /// Accepts the next request as a WebSocket connection, optionally negotiating the given subprotocol; a plain HTTP request gets 400
+    /// and fails it. Interrupting it stops the listener, which drops earlier connections, and closes one upgraded just then, barring a race.
     let accept
         (listener: HttpListener)
         (config: WebSocketConfig)
@@ -145,7 +145,8 @@ module WebSocketServer =
                                     | Some ws -> FIO.succeed ws))
                 ))
 
-    /// Accepts the next WebSocket connection without negotiating a subprotocol.
+    /// Accepts the next request as a WebSocket connection without negotiating a subprotocol; a request that is not an
+    /// upgrade is answered 400 and fails it.
     let acceptDefault (listener: HttpListener) (config: WebSocketConfig) : FIO<WebSocket, WsError> =
         accept listener config None
 

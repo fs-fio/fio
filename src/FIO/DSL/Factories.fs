@@ -121,7 +121,7 @@ module FIO =
             (awaitTask resultSource.Task onError).FlatMap fromResult
 
     /// Creates an effect that suspends the current fiber for the given duration. Timeout.InfiniteTimeSpan sleeps until
-    /// the fiber is interrupted; any other negative duration, or one over about 49.7 days, is an invalid argument.
+    /// the fiber is interrupted; any other negative duration, or one over about 49.7 days, interrupts it with InvalidArgument.
     let sleep<'E> (duration: TimeSpan) : FIO<unit, 'E> =
         if duration < TimeSpan.Zero && duration <> Timeout.InfiniteTimeSpan then
             interrupt (InvalidArgument("duration", "must not be negative")) $"Cannot sleep for {duration}"

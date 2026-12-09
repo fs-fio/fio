@@ -16,7 +16,8 @@ module SocketExtensions =
                 do! this.Send(codec, value)
             }
 
-        /// Receives a JSON value from this socket, optionally using the given serializer options.
+        /// Receives the bytes that have arrived, up to maxBytes, as one JSON value, optionally using the given serializer
+        /// options; with no message boundaries, a value split across receives, or joined to the next, fails to decode.
         member this.ReceiveJson<'A>(maxBytes: int, ?options) : FIO<'A, SocketError> =
             fio {
                 let opts = defaultArg options JsonSerializerOptions.Default

@@ -153,7 +153,7 @@ type HttpMethod =
 [<RequireQualifiedAccess>]
 module HttpMethod =
 
-    /// Parses an HTTP method from a string, treating unknown values as Custom.
+    /// Parses an HTTP method from a string in any casing; an unknown method becomes Custom with its name upper-cased.
     let fromString (str: string) : HttpMethod =
         match str.ToUpperInvariant() with
         | "GET" -> HttpMethod.GET
@@ -403,7 +403,8 @@ module HttpRequest =
     let header name request : string option =
         HeaderHelpers.tryFind name request.Headers |> Option.bind List.tryHead
 
-    /// Returns all values of a header.
+    /// Returns all values of a header, matching its name in any casing.
+    /// A name added in two casings, such as "Vary" and "vary", keeps two entries, and only one of them is returned.
     let headers name request : string list =
         HeaderHelpers.tryFind name request.Headers |> Option.defaultValue []
 
@@ -480,6 +481,7 @@ module HttpResponse =
     let header name response : string option =
         HeaderHelpers.tryFind name response.Headers |> Option.bind List.tryHead
 
-    /// Returns all values of a header.
+    /// Returns all values of a header, matching its name in any casing.
+    /// A name added in two casings, such as "Vary" and "vary", keeps two entries, and only one of them is returned.
     let headers name response : string list =
         HeaderHelpers.tryFind name response.Headers |> Option.defaultValue []

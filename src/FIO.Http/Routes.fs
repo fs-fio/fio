@@ -77,7 +77,8 @@ module Routes =
     /// Creates a route collection from one pattern and a handler.
     let route (pattern: RoutePattern) (handler: HttpHandler<'E>) : Routes<'E> = single pattern (fun _ -> handler)
 
-    /// Combines two route collections, preferring the first on conflicts.
+    /// Combines two route collections, preferring the first on conflicts and keeping its not-found and 405 handlers.
+    /// An exact path still wins over a parameterized or prefix one, even one in the first collection.
     let combine (routes: Routes<'E>) (routes': Routes<'E>) : Routes<'E> =
         let mergedIndex =
             routes'.ExactMatchIndex

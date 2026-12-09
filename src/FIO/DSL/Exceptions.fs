@@ -4,7 +4,7 @@ open System
 
 /// The reason a fiber was interrupted.
 type InterruptionCause =
-    /// The fiber was interrupted because its parent fiber was interrupted.
+    /// The fiber was interrupted because its parent fiber's scope closed: the parent finished or was interrupted.
     | ParentInterrupted of parentFiberId: Guid
     /// The fiber was interrupted by an explicit interrupt request.
     | ExplicitInterrupt
