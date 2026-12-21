@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796816001805,
+  "lastUpdate": 1797845942228,
   "repoUrl": "https://github.com/fs-fio/fio",
   "entries": {
     "Benchmark": [
@@ -867,6 +867,40 @@ window.BENCHMARK_DATA = {
           {
             "name": "Pingpong - WorkStealing-2-200",
             "value": 54.590889125,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "hey@itsdaniel.dk",
+            "name": "Daniel Larsen",
+            "username": "itsdanieldk"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a5d8b9b495d7a359b0ade8092f5c38e6b20f1db2",
+          "message": "Update the .NET SDK to 11.0.101 and action-gh-release to 3.1.0 (#95)",
+          "timestamp": "2026-12-21T10:36:41+01:00",
+          "tree_id": "dba0446c5cb72baf384f13a34e60bd9416b9cea7",
+          "url": "https://github.com/fs-fio/fio/commit/a5d8b9b495d7a359b0ade8092f5c38e6b20f1db2"
+        },
+        "date": 1797845941573,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Pingpong - Direct",
+            "value": 128.2965845,
+            "unit": "ms"
+          },
+          {
+            "name": "Pingpong - WorkStealing-2-200",
+            "value": 107.7118799,
             "unit": "ms"
           }
         ]
