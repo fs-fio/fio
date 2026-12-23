@@ -255,6 +255,42 @@ let tests =
                         Expect.equal result 42 "firstSuccessOf should yield the first success"
                         Expect.equal evaluated 3 "firstSuccessOf should stop evaluating once an effect succeeds"
 
+                    testAllRuntimes
+                        "firstSuccessOf - building the effect and a head that succeeds leave the tail unread"
+                        (fun runtime ->
+                            let reads = Ref<int> 0
+                            let tail: seq<FIO<int, string>> =
+                                seq {
+                                    reads.UnsafeUpdate(fun n -> n + 1)
+                                    FIO.succeed 42
+                                }
+                            let effect = FIO.firstSuccessOf (FIO.succeed 1) tail
+                            let readsWhenBuilt = reads.UnsafeGet()
+
+                            let result = runtime.Run(effect).UnsafeSuccess()
+
+                            Expect.equal readsWhenBuilt 0 "Building the effect should not read the tail"
+                            Expect.equal result 1 "A head that succeeds should win"
+                            Expect.equal (reads.UnsafeGet()) 0 "A head that succeeds should leave the tail unread")
+
+                    testAllRuntimes
+                        "firstSuccessOf - a head that fails reads the tail once when the effect runs"
+                        (fun runtime ->
+                            let reads = Ref<int> 0
+                            let tail: seq<FIO<int, string>> =
+                                seq {
+                                    reads.UnsafeUpdate(fun n -> n + 1)
+                                    FIO.succeed 42
+                                }
+                            let effect = FIO.firstSuccessOf (FIO.fail "h") tail
+                            let readsWhenBuilt = reads.UnsafeGet()
+
+                            let result = runtime.Run(effect).UnsafeSuccess()
+
+                            Expect.equal readsWhenBuilt 0 "Building the effect should not read the tail"
+                            Expect.equal result 42 "A head that fails should hand over to the tail"
+                            Expect.equal (reads.UnsafeGet()) 1 "Running the effect should read the tail once")
+
                     testPropertyWithConfig fsCheckConfig "raceAll - empty sequence interrupts with InvalidArgument"
                     <| fun (runtime: FIORuntime) ->
                         let effect = FIO.raceAll Seq.empty

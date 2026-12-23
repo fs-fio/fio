@@ -135,7 +135,7 @@ let extensionsTests =
                         | Error(Closed message) ->
                             Expect.stringStarts
                                 message
-                                "Peer closed the connection"
+                                "Received a close frame"
                                 "ReceiveString must report the peer's close"
                         | other -> failtest $"Expected Closed but got {other}")
 
@@ -184,7 +184,7 @@ let extensionsTests =
                         | Error(Closed message) ->
                             Expect.stringStarts
                                 message
-                                "Peer closed the connection"
+                                "Received a close frame"
                                 "ReceiveBytes must report the peer's close"
                         | other -> failtest $"Expected Closed but got {other}")
 

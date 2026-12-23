@@ -13,7 +13,9 @@ open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Hosting
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
+open Microsoft.AspNetCore.Hosting.Server
 open Microsoft.Extensions.DependencyInjection
+open Microsoft.AspNetCore.Hosting.Server.Features
 open Microsoft.Extensions.DependencyInjection.Extensions
 
 /// Configuration for an HTTP server.
@@ -199,9 +201,7 @@ module Server =
                             FIO.attempt
                                 (fun () ->
                                     server.Host.Value <- Some(app :> IHost)
-                                    server.State.Value <- Started
-                                    printfn
-                                        $"FIO HTTP Server listening on http://{server.Config.Host}:{server.Config.Port}")
+                                    server.State.Value <- Started)
                                 id
 
                         return server
@@ -241,13 +241,11 @@ module Server =
                     (drain.CatchAll(fun _ -> FIO.unit ()))
                         .FlatMap(fun () -> FIO.awaitUnitTask (host.StopAsync()) id)
                         .Ensuring(release)
-                        .FlatMap(fun () -> FIO.attempt (fun () -> printfn "FIO HTTP Server stopped") id)
                         .Map(fun () -> server)
                 | Stopped, _ -> FIO.succeed server
                 | _ ->
                     (FIO.attempt (fun () -> server.State.Value <- Stopped) id)
                         .FlatMap(fun () -> releaseOwnedRuntime server)
-                        .FlatMap(fun () -> FIO.attempt (fun () -> printfn "FIO HTTP Server not running") id)
                         .Map(fun () -> server)))
 
     /// Waits until the running server is asked to stop, by stop or by the first Ctrl+C, SIGTERM or SIGQUIT, then stops it
@@ -289,6 +287,20 @@ module Server =
                 do! (stop server).Unit()
             | None -> return! FIO.fail (exn "FIO HTTP Server not started. Call Server.start first.")
         }
+
+    /// Returns an effect that yields the addresses the running server listens on, as Kestrel bound them, so port 0
+    /// reads as the port it got; it fails if the server is not running.
+    let addresses (server: FIOServer) : FIO<string list, exn> =
+        FIO.suspend (fun () ->
+            match server.State.Value, server.Host.Value with
+            | Started, Some host ->
+                FIO.attempt
+                    (fun () ->
+                        match host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>() with
+                        | null -> []
+                        | feature -> List.ofSeq feature.Addresses)
+                    id
+            | _ -> FIO.fail (InvalidOperationException "FIO HTTP Server is not running." :> exn))
 
     // The caller never sees a server whose start failed, so its runtime is released here or not at all.
     let private startOrRelease (server: FIOServer) : FIO<FIOServer, exn> =

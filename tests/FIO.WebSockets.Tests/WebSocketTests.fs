@@ -312,6 +312,46 @@ let webSocketTests =
                             (Some(ConnectionClosed(Some WebSocketCloseStatus.PolicyViolation, "done here")))
                             "The peer must receive the given status and description")
 
+                    testAllRuntimes
+                        "Close - from another fiber during a receive, sends its status and the receive ends once the peer answers"
+                        (fun runtime ->
+                            let observed = Channel<ReceiveOutcome<string>>()
+
+                            let message, outcome =
+                                withTestServer
+                                    (fun ws ->
+                                        fio {
+                                            let close = ws.Close(WebSocketCloseStatus.PolicyViolation, "Too slow")
+                                            let! deadline =
+                                                (FIO.sleep (TimeSpan.FromMilliseconds 200.0))
+                                                    .FlatMap(fun () -> FIO.uninterruptible close)
+                                                    .Fork()
+                                            let! outcome =
+                                                (ws.TryReceive Codec.text).Ensuring(deadline.InterruptNow())
+                                            do! (observed.Write outcome).Unit()
+                                        })
+                                    (fun port ->
+                                        fio {
+                                            let! ws = WebSocketClient.connectDefault $"ws://localhost:{port}/"
+                                            let! message = ws.ReceiveMessage()
+                                            do! ws.CloseIfOpen()
+                                            let! outcome = (observed.Read()).Timeout(TimeSpan.FromSeconds 5.0)
+                                            return message, outcome
+                                        })
+                                    runtime
+
+                            Expect.equal
+                                message
+                                (ConnectionClosed(Some WebSocketCloseStatus.PolicyViolation, "Too slow"))
+                                "The idle peer should get the status and reason, not an abort"
+                            match outcome with
+                            | Some(Disconnected reason) ->
+                                Expect.stringContains
+                                    reason
+                                    "NormalClosure"
+                                    "The receive should end with the peer's answer to the close"
+                            | other -> failtest $"The receive should end as Disconnected, got %A{other}")
+
                     testAllRuntimes "Abort - ends the peer's receive without a clean close" (fun runtime ->
                         let observed = Channel<Result<WebSocketMessage, WsError>>()
 

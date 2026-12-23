@@ -50,7 +50,7 @@ let private stateOnceAborted (client: WebSocket) =
         let mutable state = first
         let mutable attempts = 0
 
-        while state <> Net.WebSockets.WebSocketState.Aborted && attempts < 100 do
+        while state <> WebSocketState.Aborted && attempts < 100 do
             do! sleepMs 20.0
             let! next = client.State()
             state <- next
@@ -271,8 +271,7 @@ let cancellationTests =
                     let outcome = runWithTimeout runtime effect
 
                     match outcome with
-                    | Some(Succeeded(ConnectionClosed(Some Net.WebSockets.WebSocketCloseStatus.EndpointUnavailable, _))) ->
-                        ()
+                    | Some(Succeeded(ConnectionClosed(Some WebSocketCloseStatus.EndpointUnavailable, _))) -> ()
                     | other -> failtest $"Expected the client to receive a going-away close, but got {other}")
 
             testAllRuntimes
@@ -470,8 +469,7 @@ let cancellationTests =
                     let outcome, listener = runWithTimeout runtime effect
 
                     match outcome with
-                    | Some(Succeeded(ConnectionClosed(Some Net.WebSockets.WebSocketCloseStatus.EndpointUnavailable, _))) ->
-                        ()
+                    | Some(Succeeded(ConnectionClosed(Some WebSocketCloseStatus.EndpointUnavailable, _))) -> ()
                     | other -> failtest $"Expected a going-away close but got {other}"
                     Expect.isFalse listener.IsListening "The loop must stop the listener once it has shut down"
                     listener.Close())
@@ -731,7 +729,7 @@ let cancellationTests =
 
                     Expect.equal
                         state
-                        Net.WebSockets.WebSocketState.Aborted
+                        WebSocketState.Aborted
                         "The read the fiber left behind would take the peer's next message, so the connection must end"
                     match next with
                     | Some(Error(Closed _)) -> ()
@@ -962,7 +960,7 @@ let cancellationTests =
 
                     Expect.equal
                         state
-                        Net.WebSockets.WebSocketState.Aborted
+                        WebSocketState.Aborted
                         "The message, read while the worker was held for a fiber interrupted before it resumed, is lost, so the connection must not go on")
 
             testSingleWorkerRuntime

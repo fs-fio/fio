@@ -166,6 +166,18 @@ let typesTests =
                             Expect.equal status WebSocketCloseStatus.NormalClosure "Close status"
                             Expect.equal reason "goodbye" "Close reason"
                         | _ -> failtest "Expected Close frame"
+
+                    testCase
+                        "WebSocketCloseStatus and WebSocketState - name the .NET enums under this package's namespace"
+                    <| fun () ->
+                        let named =
+                            typeof<FIO.WebSockets.WebSocketCloseStatus>, typeof<FIO.WebSockets.WebSocketState>
+
+                        Expect.equal
+                            named
+                            (typeof<System.Net.WebSockets.WebSocketCloseStatus>,
+                             typeof<System.Net.WebSockets.WebSocketState>)
+                            "The abbreviations should be the .NET types"
                 ]
 
             testList

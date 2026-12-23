@@ -39,6 +39,9 @@ let client = fio {
 
 The string, bytes and JSON helpers are extension members: open `FIO.WebSockets.WebSocketExtensions` to use them.
 
+`FIO.WebSockets` names `WebSocketCloseStatus` and `WebSocketState` itself, so there is no need to open
+`System.Net.WebSockets`, which would hide this package's `WebSocket` behind .NET's.
+
 ## Server
 
 ```fsharp
@@ -61,6 +64,16 @@ let server = fio {
 
 With `start` and `accept` the listener and the connection are yours to close; `serve` and `acceptLoop` close the
 connections for you.
+
+`serve` is `start`, `acceptLoop` and `close` put together. To run something once the listener is bound, such as saying
+where it listens, put them together yourself:
+
+```fsharp
+let serveAnnounced url config handler =
+    FIO.acquireReleaseWith (WebSocketServer.start url) WebSocketServer.close (fun listener ->
+        (FIO.attempt (fun () -> printfn "Listening on %s" url) WsError.fromException)
+            .FlatMap(fun () -> WebSocketServer.acceptLoop listener config handler))
+```
 
 The URL prefix's host is both the address bound and a filter on the `Host` header, so `http://127.0.0.1:8080/` answers a
 client that dials `localhost` with 404. Use `+` to listen on every interface.
@@ -97,6 +110,8 @@ let rec loop () = fio {
 }
 ```
 
+`Disconnected` carries a description for people to read; to act on the close code, read `socket.CloseStatus()`.
+
 ## Codecs
 
 `Codec.frame`, `Codec.binary`, `Codec.text`, `Codec.json` and `Codec.jsonLine` are built in; `Codec.map` and
@@ -104,10 +119,29 @@ let rec loop () = fio {
 
 ## Closing and shutdown
 
-- Interrupting a fiber while it reads aborts the connection; to close gracefully, call `Close` from another fiber.
-- `Close` is bounded by `SendTimeout`, and a send or receive that times out in flight aborts the connection.
+- Interrupting a fiber while it reads aborts the connection, and so does a deadline on a receive: `Timeout` and
+  `TimeoutFail` interrupt it, and `withReceiveTimeout` cancels it. The peer sees 1006 and no reason.
+- `Close` is bounded by `SendTimeout`, and a send that times out in flight aborts the connection.
 - Interrupting `serve` or `acceptLoop` sends every connection a going-away close (1001), gives handlers
   `ShutdownTimeout` (10 s by default) to finish, then interrupts the rest.
+
+To hang up at a deadline with a reason, call `Close` from another fiber while the receive waits. The receive ends as
+`Disconnected` once the peer answers the close, and a longer timeout covers a peer that never does:
+
+```fsharp
+let receiveWithin (limit: TimeSpan) (socket: WebSocket) (codec: WebSocketCodec<'A>) =
+    fio {
+        let close = socket.Close(WebSocketCloseStatus.PolicyViolation, "Nothing received in time")
+        // Uninterruptible once begun: cancelling a close in flight would abort the connection.
+        let! deadline = (FIO.sleep limit).FlatMap(fun () -> FIO.uninterruptible close).Fork()
+        let backstop = limit + TimeSpan.FromSeconds 5.0
+        let receive = (socket.TryReceive codec).TimeoutFail (TimeoutError "No answer to the close") backstop
+        return! receive.Ensuring(deadline.InterruptNow())
+    }
+```
+
+A message that arrives just as the deadline fires still comes back as `Received`, on a connection that is closing: a
+reply to it fails with `Closed`.
 
 ## Links
 

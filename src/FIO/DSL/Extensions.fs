@@ -43,7 +43,7 @@ module Extensions =
         member inline this.AsRightError<'E1>() : FIO<'A, Choice<'E1, 'E>> = this.MapError Choice2Of2
 
         /// Returns an effect that wraps this effect's error in Some.
-        member inline this.AsSomeError<'A, 'E>() : FIO<'A, 'E option> = this.MapError Some
+        member inline this.AsSomeError() : FIO<'A, 'E option> = this.MapError Some
 
         /// Returns an effect that swaps this effect's success and error channels.
         member inline this.Flip() : FIO<'E, 'A> =

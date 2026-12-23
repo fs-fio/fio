@@ -61,7 +61,16 @@ type HttpApp() =
                     printfn $"[{ts}] {request.Method} {request.Path}")
                 id)
 
-    override _.effect = Server.runServer ServerConfig.defaultConfig (routes @@ logging)
+    let announce server =
+        (Server.addresses server)
+            .FlatMap(fun addresses ->
+                FIO.attempt (fun () -> printfn "Listening on %s" (String.concat ", " addresses)) id)
+
+    override _.effect =
+        FIO.acquireReleaseWith
+            (Server.startServer ServerConfig.defaultConfig (routes @@ logging))
+            (fun server -> (Server.stop server).Unit())
+            (fun server -> (announce server).FlatMap(fun () -> Server.run server))
 
 [<EntryPoint>]
 let main _ = HttpApp().Run()

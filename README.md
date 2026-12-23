@@ -49,6 +49,7 @@ let main _ = App().Run()
 
 `FIOApp` runs `effect`, then the `onOutcome` and `onShutdown` hooks, and exits with `mapExitCode`: 0 on success, 1 on a
 failure, 130 when interrupted. Ctrl+C, SIGTERM and SIGQUIT interrupt the effect, and its finalizers run before the hooks.
+The default `onOutcome` writes a failure or a crash to standard error; override it to report outcomes your own way.
 
 ## Concurrency
 

@@ -96,6 +96,30 @@ let conformanceTests =
                             "awaitTask onError"
                             (FIO.awaitTask faulting (fun _ -> failwith "onError threw"))
 
+                    testAllRuntimes
+                        "Defect - a throwing onError on awaitTask publishes the result while the fiber's finalizer still runs"
+                    <| fun runtime ->
+                        let faulting = Task.FromException<int>(Exception "task boom")
+                        let release = TaskCompletionSource()
+                        let finalized = ref false
+                        let effect: FIO<int, string> =
+                            (FIO.awaitTask faulting (fun _ -> failwith "onError threw"))
+                                .Ensuring(
+                                    (FIO.awaitUnitTask release.Task _.Message)
+                                        .FlatMap(fun () -> FIO.succeedWith (fun () -> finalized.Value <- true))
+                                )
+
+                        let result = resultWithin (TimeSpan.FromSeconds 5.0) (runtime.Run effect)
+                        release.SetResult()
+
+                        match result with
+                        | Some(Interrupted ex) ->
+                            match ex.cause with
+                            | Defect _ -> ()
+                            | cause -> failtest $"Expected a Defect but got %A{cause}"
+                        | other -> failtest $"Expected the defect's interruption at once but got %A{other}"
+                        Expect.isTrue (waitForFlag finalized) "The finalizer should still run to its end"
+
                     testAllRuntimes "Defect - throwing release function in acquireReleaseWith"
                     <| fun runtime ->
                         expectDefect

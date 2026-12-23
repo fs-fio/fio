@@ -423,24 +423,19 @@ let inline private failureOf (waited: Task<obj>) : exn =
         | null -> aggregate
         | inner -> inner
 
+let failedTaskEffect (node: FIOBase) (ex: exn) : FIOBase =
+    try
+        FailureNode<obj, obj>(node.Ops.OnError(node, ex))
+    with _ ->
+        InterruptNode<obj, obj>(Defect ex, ex.Message)
+
 let settledTaskEffect (waited: Task<obj>) (fiberContext: FiberContext) (suppressed: int) (node: FIOBase) : FIOBase =
     if waited.IsCompletedSuccessfully then
         SuccessNode<obj, obj>(waited.Result)
     elif endsByInterruption waited fiberContext suppressed then
         interruptedEffect fiberContext "Task has been cancelled."
     else
-        let ex = failureOf waited
-
-        try
-            FailureNode<obj, obj>(node.Ops.OnError(node, ex))
-        with _ ->
-            InterruptNode<obj, obj>(Defect ex, ex.Message)
-
-let inline awaitTaskFailureOutcome (fiberContext: FiberContext) (node: FIOBase) (ex: exn) =
-    try
-        OutcomeFailed(node.Ops.OnError(node, ex))
-    with _ ->
-        OutcomeInterrupted(defectError fiberContext ex)
+        failedTaskEffect node (failureOf waited)
 
 [<Struct; NoComparison; NoEquality>]
 type WriteAttempt =
