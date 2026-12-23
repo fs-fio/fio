@@ -300,16 +300,11 @@ module WebSocketServer =
 
             let closeGoingAway (connection: Connection) =
                 fio {
-                    match!
-                        connection.Socket.State().CatchAll(fun _ -> FIO.succeed Net.WebSockets.WebSocketState.Closed)
-                    with
-                    | Net.WebSockets.WebSocketState.Open ->
+                    match! connection.Socket.State().CatchAll(fun _ -> FIO.succeed WebSocketState.Closed) with
+                    | WebSocketState.Open ->
                         do!
                             connection.Socket
-                                .CloseOutput(
-                                    WebSockets.WebSocketCloseStatus.EndpointUnavailable,
-                                    "Server is shutting down"
-                                )
+                                .CloseOutput(WebSocketCloseStatus.EndpointUnavailable, "Server is shutting down")
                                 .CatchAll(function
                                     | Closed _ -> FIO.unit ()
                                     | error -> logAndSuppress "going-away close" error)

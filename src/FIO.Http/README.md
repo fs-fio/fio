@@ -88,6 +88,24 @@ let handler request =
         .MapError HttpError.toException  // FIO<HttpResponse, exn>
 ```
 
+## Listening
+
+The server writes nothing to standard output. To say where it listens, start it, read `Server.addresses` (on port 0,
+the port it got), then run it:
+
+```fsharp
+let serve config routes =
+    FIO.acquireReleaseWith
+        (Server.startServer config routes)
+        (fun server -> (Server.stop server).Unit())
+        (fun server ->
+            fio {
+                let! addresses = Server.addresses server
+                do! FIO.attempt (fun () -> printfn "Listening on %s" (String.concat ", " addresses)) id
+                return! Server.run server
+            })
+```
+
 ## Stopping
 
 `Server.stop` (and `runServer`, on interruption or the first Ctrl+C, SIGTERM or SIGQUIT) answers new requests `503`,

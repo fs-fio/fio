@@ -127,5 +127,16 @@ let withCapturedError (body: unit -> 'T) : 'T * string =
     finally
         Console.SetError original
 
+let withCapturedOutput (body: unit -> 'T) : 'T * string =
+    let original = Console.Out
+    use captured = new StringWriter()
+    Console.SetOut captured
+
+    try
+        let result = body ()
+        result, captured.ToString()
+    finally
+        Console.SetOut original
+
 [<CLIMutable>]
 type TestMessage = { Id: int; Text: string }

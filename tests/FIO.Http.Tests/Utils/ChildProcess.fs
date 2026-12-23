@@ -17,8 +17,11 @@ let private print (line: string) =
             Console.Out.Flush())
         id
 
+let readyBody = "stuck server ready"
+
 let private stuckRoutes: Routes<exn> =
     get "/ok" (HttpHandler.text "ok")
+    |> Routes.combine (get "/ready" (HttpHandler.text readyBody))
     |> Routes.combine (get "/stuck" (fun _ -> (print "entered").FlatMap(fun () -> FIO.never ())))
 
 let private stuckConfig (port: int) (shutdownTimeout: int) =

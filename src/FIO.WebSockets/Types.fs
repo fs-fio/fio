@@ -4,6 +4,13 @@ open System
 open System.Text.Json
 open System.Net.WebSockets
 
+/// The status a close frame carries: System.Net.WebSockets.WebSocketCloseStatus under this package's name, so that code
+/// need not open System.Net.WebSockets, whose WebSocket would hide this package's.
+type WebSocketCloseStatus = System.Net.WebSockets.WebSocketCloseStatus
+
+/// The state of a connection: System.Net.WebSockets.WebSocketState under this package's name.
+type WebSocketState = System.Net.WebSockets.WebSocketState
+
 /// Configuration for a WebSocket connection.
 type WebSocketConfig =
     {
@@ -77,7 +84,7 @@ type WebSocketFrame =
 type WebSocketMessage =
     /// A received frame.
     | Frame of WebSocketFrame
-    /// The connection was closed by the peer, with an optional status and reason.
+    /// The peer sent a close frame, to close the connection or to answer this side's close, with its status and reason.
     | ConnectionClosed of WebSocketCloseStatus option * string
 
 /// The outcome of receiving with a codec: a decoded message, an undecodable frame, or a closed connection.
@@ -155,9 +162,9 @@ module WsError =
             | None -> "no status"
 
         if String.IsNullOrEmpty description then
-            $"Peer closed the connection ({statusText})"
+            $"Received a close frame ({statusText})"
         else
-            $"Peer closed the connection ({statusText}): {description}"
+            $"Received a close frame ({statusText}): {description}"
 
     /// Converts a WebSocket error back into an exception.
     let toException (error: WsError) : exn =

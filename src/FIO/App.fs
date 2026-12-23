@@ -51,6 +51,17 @@ type FIOApp<'A, 'E>() as this =
         | InvalidArgument _
         | ResourceExhaustion _ -> AppFatalError(ex :> exn)
 
+    // What the default onOutcome writes, and what Run writes itself when the outcome hook cannot start.
+    let report (outcome: AppResult<'A, 'E>) =
+        try
+            match outcome with
+            | AppFailed error -> eprintfn "FIOApp failed: %s" (string error)
+            | AppFatalError ex -> eprintfn "FIOApp fatal error: %O" ex
+            | AppSucceeded _
+            | AppInterrupted _ -> ()
+        with _ ->
+            ()
+
     // Applied by scoped when the effect is forked, so a Stop() racing startup is not lost.
     let requestShutdown (source: string) =
         if Volatile.Read &running = 1 && tryClaim &shutdownRequested then
@@ -90,10 +101,11 @@ type FIOApp<'A, 'E>() as this =
     abstract member runtime: FIORuntime
     default _.runtime: FIORuntime = new DefaultRuntime()
 
-    /// An effect run with this application's settled outcome, after the effect's finalizers and before onShutdown;
-    /// no-op by default.
+    /// An effect run with this application's settled outcome, after the effect's finalizers and before onShutdown; by
+    /// default it writes a failure or a fatal error to standard error.
     abstract member onOutcome: AppResult<'A, 'E> -> FIO<unit, 'E>
-    default _.onOutcome _ : FIO<unit, 'E> = FIO.unit ()
+    default _.onOutcome outcome : FIO<unit, 'E> =
+        FIO.succeedWith (fun () -> report outcome)
 
     /// How long to wait for the outcome effect, 10 seconds by default: 0 to Int32.MaxValue milliseconds or
     /// Timeout.InfiniteTimeSpan; any other value makes Run throw before the effect starts.
@@ -154,6 +166,8 @@ type FIOApp<'A, 'E>() as this =
                 fiber.Context.Interrupt(ExplicitInterrupt, sprintf "%s hook exceeded timeout." label)
             | Some fiber -> (fiber :> IDisposable).Dispose()
             | None -> ()
+
+            return fiberOpt.IsSome
         }
 
     member private this.RunHooksAsync
@@ -163,8 +177,15 @@ type FIOApp<'A, 'E>() as this =
         (outcome: AppResult<'A, 'E>)
         =
         task {
-            do! this.RunHookAsync runtime "outcome" outcomeTimeout (fun () -> this.onOutcome outcome)
-            do! this.RunHookAsync runtime "shutdown" shutdownTimeout (fun () -> this.onShutdown ())
+            let! started =
+                this.RunHookAsync runtime "outcome" outcomeTimeout (fun () -> this.onOutcome outcome)
+
+            if not started then
+                report outcome
+
+            let! _ =
+                this.RunHookAsync runtime "shutdown" shutdownTimeout (fun () -> this.onShutdown ())
+            ()
         }
 
     /// Runs this application asynchronously and returns its process exit code.
@@ -241,7 +262,6 @@ type FIOApp<'A, 'E>() as this =
                     finally
                         (fiber :> IDisposable).Dispose()
                 with ex ->
-                    eprintfn "FIOApp fatal error: %s" ex.Message
                     outcome <- AppFatalError ex
 
                     if lazyRuntime.IsValueCreated then
@@ -249,6 +269,8 @@ type FIOApp<'A, 'E>() as this =
                             do! this.RunHooksAsync lazyRuntime.Value outcomeTimeout shutdownTimeout outcome
                         with cleanupEx ->
                             eprintfn "FIOApp fatal cleanup failed: %s" cleanupEx.Message
+                    else
+                        report outcome
 
                 return exitCodeOf outcome
             finally

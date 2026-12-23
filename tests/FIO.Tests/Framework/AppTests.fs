@@ -465,7 +465,7 @@ let appTests =
             testList
                 "Shutdown hooks"
                 [
-                    testCase "onShutdown and onOutcome - the default hooks are no-ops that do not affect exit code"
+                    testCase "onShutdown and onOutcome - the default hooks do not affect the exit code"
                     <| fun () ->
                         let app = MinimalApp(FIO.succeed 42)
 
@@ -625,6 +625,64 @@ let appTests =
                             (Seq.toList log)
                             "onOutcomeRan:Interrupted"
                             "onOutcome should observe AppInterrupted"
+
+                    testCase "onOutcome - by default writes a failure to standard error"
+                    <| fun () ->
+                        let app = MinimalApp(FIO.fail "address already in use")
+
+                        let exitCode, written = withCapturedError (fun () -> app.Run())
+
+                        Expect.equal exitCode 1 "A failure exits with 1"
+                        Expect.stringContains
+                            written
+                            "address already in use"
+                            "The default onOutcome should write the error"
+
+                    testCase "onOutcome - by default writes a fatal error and its exception to standard error"
+                    <| fun () ->
+                        let app = MinimalApp(FIO.succeedWith (fun () -> failwith "effect defect"))
+
+                        let exitCode, written = withCapturedError (fun () -> app.Run())
+
+                        Expect.equal exitCode 1 "A defect exits with 1"
+                        Expect.stringContains written "effect defect" "The default onOutcome should write the exception"
+
+                    testCase "onOutcome - by default writes nothing on success or interruption"
+                    <| fun () ->
+                        let succeeding = MinimalApp(FIO.succeed 42)
+                        let interrupted = MinimalApp(FIO.interrupt ExplicitInterrupt "Stopped.")
+
+                        let exitCodes, written =
+                            withCapturedError (fun () -> succeeding.Run(), interrupted.Run())
+
+                        Expect.equal exitCodes (0, 130) "The apps should succeed and be interrupted"
+                        Expect.equal written "" "Neither outcome should be written"
+
+                    testCase "Run - a fatal error is written once, whether or not the outcome hook can run"
+                    <| fun () ->
+                        let withoutRuntime =
+                            { new FIOApp<int, string>() with
+                                override _.effect = FIO.succeed 42
+                                override _.runtime = failwith "runtime construction exploded"
+                            }
+                        let withRuntime =
+                            { new FIOApp<int, string>() with
+                                override _.effect = failwith "effect construction exploded"
+                            }
+                        let occurrences (text: string) (written: string) = written.Split(text).Length - 1
+
+                        let exitCodes, written =
+                            withCapturedError (fun () -> withoutRuntime.Run(), withRuntime.Run())
+
+                        Expect.equal exitCodes (1, 1) "Both fatal errors exit with 1"
+                        Expect.equal
+                            (occurrences "runtime construction exploded" written)
+                            1
+                            "Run should write a fatal error its outcome hook cannot report"
+                        Expect.equal
+                            (occurrences "effect construction exploded" written)
+                            1
+                            "The default onOutcome alone should write a fatal error raised after the runtime exists"
 
                     testCase "Finalizers - run before onOutcome and onShutdown on success"
                     <| fun () ->

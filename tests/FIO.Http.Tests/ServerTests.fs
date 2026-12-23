@@ -22,13 +22,27 @@ open System.Threading.Tasks
 let private stuckClient =
     new HttpClient(Timeout = Threading.Timeout.InfiniteTimeSpan)
 
+// runServer gives no sign that it is listening, so the child counts as started once its own route answers on the port.
+let private waitUntilServing (child: ChildProcess.ChildProcess) (port: int) (timeout: TimeSpan) =
+    let stopwatch = Stopwatch.StartNew()
+    let mutable serving = false
+
+    while not serving
+          && (child.WaitForExit TimeSpan.Zero).IsNone
+          && stopwatch.Elapsed < timeout do
+        serving <- tryGet port "/ready" = Some ChildProcess.readyBody
+
+        if not serving then
+            Thread.Sleep 25
+
+    serving
+
 // The port can be taken before the child binds it, so a child that exits without listening is retried on a fresh one.
 let rec private startListeningChild scenario (shutdownTimeout: int) remaining =
     let port = freePort ()
     let child =
         new ChildProcess.ChildProcess([ scenario; string port; string shutdownTimeout ])
-    let listening =
-        child.WaitForLine $"FIO HTTP Server listening on http://127.0.0.1:{port}" (TimeSpan.FromSeconds 60.0)
+    let listening = waitUntilServing child port (TimeSpan.FromSeconds 60.0)
 
     if not listening && remaining > 0 && (child.WaitForExit TimeSpan.Zero).IsSome then
         (child :> IDisposable).Dispose()
@@ -681,6 +695,72 @@ let serverTests =
                                     "Call Server.start first"
                                     "run must say how to start the server"
                             | other -> failtest $"run before start must fail, got {other}"
+
+                        testCase "addresses - reports the port a server started on port 0 was given"
+                        <| fun () ->
+                            use runtime = new DefaultRuntime()
+                            let config = ServerConfig.create "127.0.0.1" 0
+                            let routes = get "/ping" (HttpHandler.text "pong")
+                            let server =
+                                runWithTimeout
+                                    (runtime :> FIORuntime)
+                                    (Server.startServerWithRuntime config routes runtime)
+
+                            let addresses, body =
+                                try
+                                    let addresses = runWithTimeout (runtime :> FIORuntime) (Server.addresses server)
+                                    use client = new HttpClient(Timeout = TimeSpan.FromSeconds 5.0)
+                                    addresses, client.GetStringAsync($"{List.exactlyOne addresses}/ping").Result
+                                finally
+                                    runWithTimeout (runtime :> FIORuntime) (Server.stop server) |> ignore
+
+                            Expect.stringStarts
+                                (List.exactlyOne addresses)
+                                "http://127.0.0.1:"
+                                "The address should be the configured host"
+                            Expect.notEqual
+                                (Uri(List.exactlyOne addresses).Port)
+                                0
+                                "The address should carry the port the server got"
+                            Expect.equal body "pong" "The reported address should serve the routes"
+
+                        testCase "addresses - fails when the server is not running"
+                        <| fun () ->
+                            use runtime = new DefaultRuntime()
+                            let config = ServerConfig.create "127.0.0.1" (freePort ())
+                            let routes = get "/ping" (HttpHandler.text "pong")
+                            let server =
+                                runWithTimeout (runtime :> FIORuntime) (Server.createWithRuntime config routes runtime)
+
+                            let result = runtime.Run(Server.addresses server).UnsafeResult()
+
+                            match result with
+                            | Failed error ->
+                                Expect.stringContains error.Message "not running" "addresses must say why it failed"
+                            | other -> failtest $"addresses before start must fail, got {other}"
+
+                        testCase "Server - writes nothing to standard output when it starts, stops, or fails to start"
+                        <| fun () ->
+                            use runtime = new DefaultRuntime()
+                            use holder = new TcpListener(Net.IPAddress.Loopback, 0)
+                            holder.Start()
+                            let taken = (holder.LocalEndpoint :?> Net.IPEndPoint).Port
+                            let routes = get "/ping" (HttpHandler.text "pong")
+                            let startAndStop =
+                                fio {
+                                    let! server = Server.startServer (ServerConfig.create "127.0.0.1" 0) routes
+                                    do! (Server.stop server).Unit()
+                                    return! Server.startServer (ServerConfig.create "127.0.0.1" taken) routes
+                                }
+
+                            let result, written =
+                                withCapturedOutput (fun () -> runtime.Run(startAndStop).UnsafeResult())
+
+                            match result with
+                            | Failed error ->
+                                Expect.isTrue (isAddressInUse error) "The second start should lose its port"
+                            | other -> failtest $"A start on a taken port must fail, got {other}"
+                            Expect.equal written "" "The server should leave standard output to the application"
 
                         testCase "startServer - serves a request, then stop tears it down"
                         <| fun () ->

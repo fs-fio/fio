@@ -49,10 +49,7 @@ let webSocketServerTests =
                     testAllRuntimes "start - creates a listening server" (fun runtime ->
                         let state = runWithTimeout runtime (clientStateThrough WebSocketServer.start)
 
-                        Expect.equal
-                            state
-                            Net.WebSockets.WebSocketState.Open
-                            "A client should connect to the started listener")
+                        Expect.equal state WebSocketState.Open "A client should connect to the started listener")
 
                     testAllRuntimes "close - stops the listener" (fun runtime ->
                         let effect =

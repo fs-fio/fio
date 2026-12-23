@@ -7,7 +7,7 @@ Guidance for Claude Code in this repository. Personal, machine-specific notes li
 FIO is a type-safe, purely functional effect system for F#: an IO monad plus fibers. <https://github.com/fs-fio/fio>, MIT.
 
 - .NET 11 / F# 11. `TargetFramework` is set once in `Directory.Build.props`; solution `FIO.slnx`; SDK pinned in `global.json`.
-- Version `0.7.0-beta`, set once in `Directory.Build.props`; a release tag `v<Version>` must equal it.
+- Version `0.8.0-beta`, set once in `Directory.Build.props`; a release tag `v<Version>` must equal it.
 - Runtime async: .NET 11 needs nothing from FIO on the runtime side; FIO's `task { }` stays a state machine until FSharp.Core ships a runtime-async `task` (dotnet/fsharp#20918). No hand-written builder, no `LangVersion preview`.
 
 ## Commands
