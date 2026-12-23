@@ -167,7 +167,7 @@ type DirectRuntime() =
                                     && currentFiberContext.CancellationToken.IsCancellationRequested
                                     ->
                                     interrupted "Task has been cancelled."
-                                | ex -> settle (awaitTaskFailureOutcome currentFiberContext node ex)
+                                | ex -> state.Effect <- failedTaskEffect node ex
                 return result.Value
             finally
                 ContStackPool.Return state.ContStack

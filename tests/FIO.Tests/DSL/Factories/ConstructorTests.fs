@@ -258,6 +258,20 @@ let tests =
 
                         Expect.equal result error "FIO.fromOption should convert None to error using onNone"
 
+                    testAllRuntimes "fromOption - building the effect does not call onNone" (fun runtime ->
+                        let calls = Ref<int> 0
+                        let effect: FIO<int, string> =
+                            FIO.fromOption None (fun () ->
+                                calls.UnsafeUpdate(fun n -> n + 1)
+                                "none")
+                        let callsWhenBuilt = calls.UnsafeGet()
+
+                        let result = runtime.Run(effect).UnsafeError()
+
+                        Expect.equal callsWhenBuilt 0 "Building the effect should not call onNone"
+                        Expect.equal result "none" "Running the effect should fail with onNone's error"
+                        Expect.equal (calls.UnsafeGet()) 1 "Running the effect should call onNone once")
+
                     testPropertyWithConfig fsCheckConfig "fromChoice - converts Choice1Of2 to success"
                     <| fun (runtime: FIORuntime, value: int) ->
                         let effect = FIO.fromChoice (Choice1Of2 value)

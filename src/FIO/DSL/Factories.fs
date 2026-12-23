@@ -48,11 +48,12 @@ module FIO =
         | Ok value -> succeed value
         | Error error -> fail error
 
-    /// Creates an effect that succeeds with the option's value, or fails using the given function when it is None.
-    let inline fromOption<'A, 'E> (option: Option<'A>) (onNone: unit -> 'E) : FIO<'A, 'E> =
+    /// Creates an effect that succeeds with the option's value, or fails using the given function when it is None;
+    /// onNone is called only when the effect runs.
+    let fromOption<'A, 'E> (option: Option<'A>) (onNone: unit -> 'E) : FIO<'A, 'E> =
         match option with
         | Some value -> succeed value
-        | None -> fail (onNone ())
+        | None -> SuspendNode<'A, 'E>(fun () -> fail (onNone ()))
 
     /// Creates an effect that succeeds or fails according to the given Choice.
     let inline fromChoice<'A, 'E> (choice: Choice<'A, 'E>) : FIO<'A, 'E> =
@@ -482,9 +483,12 @@ module FIO =
             | Some value -> succeed value
             | None -> defaultEffect
 
-    /// Returns the first effect to succeed, trying each in turn.
+    /// Returns the first effect to succeed, trying each in turn; the tail is read each time the head fails.
     let inline firstSuccessOf<'A, 'E> (head: FIO<'A, 'E>) (tail: seq<FIO<'A, 'E>>) : FIO<'A, 'E> =
-        tail |> Seq.fold (fun acc effect -> acc.CatchAll <| fun _ -> effect) head
+        head.CatchAll
+        <| fun error ->
+            tail
+            |> Seq.fold (fun acc effect -> acc.CatchAll <| fun _ -> effect) (fail error)
 
     /// Runs the given effects concurrently, succeeding with the first to succeed and interrupting the rest; when none
     /// succeeds it fails with the last typed error; if none failed, it is interrupted, with a crashed racer's cause if any.
