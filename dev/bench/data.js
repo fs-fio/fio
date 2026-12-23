@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797845942228,
+  "lastUpdate": 1798027591180,
   "repoUrl": "https://github.com/fs-fio/fio",
   "entries": {
     "Benchmark": [
@@ -901,6 +901,40 @@ window.BENCHMARK_DATA = {
           {
             "name": "Pingpong - WorkStealing-2-200",
             "value": 107.7118799,
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "hey@itsdaniel.dk",
+            "name": "Daniel Larsen",
+            "username": "itsdanieldk"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "36538f2d25e95d9ffa2df43e6673eb54a4dc003c",
+          "message": "Prepare 0.8.0-beta: quiet HTTP server, FIOApp error output, core fixes (#96)\n\n* Remove unused coverlet, fix AsSomeError type parameters and a stale doc line\n\n* Update",
+          "timestamp": "2026-12-23T13:04:25+01:00",
+          "tree_id": "0c2bff93025bffd6949e92c4246519b9cf838f94",
+          "url": "https://github.com/fs-fio/fio/commit/36538f2d25e95d9ffa2df43e6673eb54a4dc003c"
+        },
+        "date": 1798027590421,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Pingpong - Direct",
+            "value": 99.15741790000001,
+            "unit": "ms"
+          },
+          {
+            "name": "Pingpong - WorkStealing-2-200",
+            "value": 75.1011024,
             "unit": "ms"
           }
         ]
